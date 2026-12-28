@@ -1,69 +1,64 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'controllers/app_settings_controller.dart';
+import 'controllers/auth_controller.dart';
 import 'core/app_colors.dart';
-import 'pages/analytics_page.dart';
-import 'pages/dashboard_page.dart';
-import 'pages/management_page.dart';
-import 'pages/report_page.dart';
-import 'widgets/app_bottom_nav.dart';
-import 'widgets/app_header.dart';
+import 'core/app_router.dart';
 
-void main() => runApp(const FinanceApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Future.wait([
+    AuthController.shared.ensureInitialized(),
+    AppSettingsController.shared.ensureInitialized(),
+  ]);
+  runApp(const FinanceApp());
+}
 
-class FinanceApp extends StatelessWidget {
+class FinanceApp extends StatefulWidget {
   const FinanceApp({super.key});
 
   @override
+  State<FinanceApp> createState() => _FinanceAppState();
+}
+
+class _FinanceAppState extends State<FinanceApp> {
+  final AppSettingsController _settings = AppSettingsController.shared;
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Finance',
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: AppColors.background,
-        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary),
-        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+    final lightBase = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: AppColors.background,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: Brightness.light,
       ),
-      home: const MainShell(),
     );
-  }
-}
-
-class MainShell extends StatefulWidget {
-  const MainShell({super.key});
-
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
-  int _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor:
-          _index == 1 ? AppColors.reportBackground : AppColors.background,
-      body: Column(
-        children: [
-          const AppHeader(),
-          Expanded(
-            child: IndexedStack(
-              index: _index,
-              children: const [
-                DashboardPage(),
-                ReportPage(),
-                ManagementPage(),
-                AnalyticsPage(),
-              ],
-            ),
-          ),
-        ],
+    final darkBase = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: AppColors.darkBackground,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: Brightness.dark,
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
+    );
+
+    return ListenableBuilder(
+      listenable: _settings,
+      builder: (context, _) => MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        title: 'Finance',
+        theme: lightBase.copyWith(
+          textTheme: GoogleFonts.plusJakartaSansTextTheme(lightBase.textTheme),
+        ),
+        darkTheme: darkBase.copyWith(
+          textTheme: GoogleFonts.plusJakartaSansTextTheme(darkBase.textTheme),
+        ),
+        themeMode: _settings.themeMode,
+        routerConfig: appRouter,
       ),
     );
   }

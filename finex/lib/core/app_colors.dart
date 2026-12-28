@@ -19,4 +19,37 @@ class AppColors {
   static const textGrey = Color(0xFF64748B);
   static const textLight = Color(0xFF94A3B8);
   static const track = Color(0xFFE2E8F0);
+
+  static const darkBackground = Color(0xFF0F172A);
+  static const darkSurface = Color(0xFF1E293B);
+  static const darkBorder = Color(0xFF334155);
+  static const darkText = Color(0xFFF1F5F9);
+  static const darkSubtext = Color(0xFF94A3B8);
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color scaffoldBg(BuildContext context) =>
+      isDark(context) ? darkBackground : background;
+
+  static Color reportBg(BuildContext context) =>
+      isDark(context) ? darkBackground : reportBackground;
+
+  static Color surface(BuildContext context) =>
+      isDark(context) ? darkSurface : card;
+
+  static Color mutedSurface(BuildContext context) =>
+      isDark(context) ? darkBackground : placeholder;
+
+  static Color cardBorder(BuildContext context) =>
+      isDark(context) ? darkBorder : border;
+
+  static Color onSurface(BuildContext context) =>
+      isDark(context) ? darkText : textDark;
+
+  static Color subtext(BuildContext context) =>
+      isDark(context) ? darkSubtext : textGrey;
+
+  static Color trackColor(BuildContext context) =>
+      isDark(context) ? darkBorder : track;
 }

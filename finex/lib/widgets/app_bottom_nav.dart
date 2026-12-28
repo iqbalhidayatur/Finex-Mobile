@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 
 class AppBottomNav extends StatelessWidget {
@@ -12,52 +13,88 @@ class AppBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   static const _items = <_NavItem>[
-    _NavItem('Dashboard', Icons.dashboard_outlined),
-    _NavItem('Report', Icons.assessment_outlined),
-    _NavItem('Management', Icons.account_balance_wallet_outlined),
-    _NavItem('Analytics', Icons.analytics_outlined),
+    _NavItem(
+      label: 'Dashboard',
+      icon: Icons.dashboard_outlined,
+      activeIcon: Icons.dashboard_rounded,
+    ),
+    _NavItem(
+      label: 'Report',
+      icon: Icons.assessment_outlined,
+      activeIcon: Icons.assessment_rounded,
+    ),
+    _NavItem(
+      label: 'Management',
+      icon: Icons.account_balance_wallet_outlined,
+      activeIcon: Icons.account_balance_wallet_rounded,
+    ),
+    _NavItem(
+      label: 'Analytics',
+      icon: Icons.analytics_outlined,
+      activeIcon: Icons.analytics_rounded,
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: AppColors.surface(context),
+        border: Border(top: BorderSide(color: AppColors.cardBorder(context))),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 8),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
           child: Row(
             children: List.generate(_items.length, (i) {
               final item = _items[i];
               final active = i == currentIndex;
-              // Dashboard & Report: label hijau. Management & Analytics: label hitam.
-              final activeLabelColor =
-                  i <= 1 ? AppColors.primary : AppColors.textDark;
               return Expanded(
                 child: InkWell(
                   onTap: () => onTap(i),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: 26,
-                        child: Center(child: _icon(i, item, active)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w500,
-                          color:
-                              active ? activeLabelColor : AppColors.textLight,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOut,
+                          width: active ? 48 : 36,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: active
+                                ? AppColors.primary.withValues(alpha: 0.14)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(
+                            active ? item.activeIcon : item.icon,
+                            size: 21,
+                            color: active
+                                ? AppColors.primary
+                                : AppColors.textLight,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight:
+                                active ? FontWeight.w700 : FontWeight.w500,
+                            color: active
+                                ? AppColors.primary
+                                : AppColors.textLight,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -67,112 +104,16 @@ class AppBottomNav extends StatelessWidget {
       ),
     );
   }
-
-  Widget _icon(int index, _NavItem item, bool active) {
-    if (!active) {
-      return Icon(item.icon, size: 22, color: AppColors.textLight);
-    }
-    switch (index) {
-      case 0:
-        // Pill hijau
-        return Container(
-          width: 36,
-          height: 22,
-          decoration: const BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(11),
-              bottomLeft: Radius.circular(11),
-              topRight: Radius.circular(5),
-              bottomRight: Radius.circular(5),
-            ),
-          ),
-        );
-      case 1:
-        // Ikon hijau + titik
-        return SizedBox(
-          width: 30,
-          height: 26,
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              const Icon(Icons.assessment_rounded,
-                  size: 22, color: AppColors.primary),
-              Positioned(
-                top: -2,
-                right: 0,
-                child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      case 2:
-        // Setengah lingkaran hijau + ikon kartu hijau
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            _HalfCircle(),
-            SizedBox(width: 3),
-            Icon(Icons.credit_card_rounded, size: 22, color: AppColors.primary),
-          ],
-        );
-      default:
-        // Pill kecil hijau + ikon tren hitam
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            _SmallPill(),
-            SizedBox(width: 4),
-            Icon(Icons.trending_up_rounded,
-                size: 22, color: AppColors.textDark),
-          ],
-        );
-    }
-  }
-}
-
-class _HalfCircle extends StatelessWidget {
-  const _HalfCircle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 5,
-      height: 10,
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(5)),
-      ),
-    );
-  }
-}
-
-class _SmallPill extends StatelessWidget {
-  const _SmallPill();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 7,
-      height: 14,
-      decoration: BoxDecoration(
-        color: AppColors.primaryDark,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
-  }
 }
 
 class _NavItem {
-  const _NavItem(this.label, this.icon);
+  const _NavItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+  });
+
   final String label;
   final IconData icon;
+  final IconData activeIcon;
 }
