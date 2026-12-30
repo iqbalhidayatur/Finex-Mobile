@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -74,6 +75,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   bool _saving = false;
   bool _scanning = false;
   Uint8List? _receiptBytes;
+  ReceiptScanResult? _scanResult;
+  Set<String> _lowConfidenceFields = const <String>{};
   String? _ocrRawText;
   String? _ocrStatus;
   bool _showRawText = false;
@@ -167,6 +170,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       setState(() {
         _scanning = true;
         _receiptBytes = image.bytes;
+        _scanResult = null;
+        _lowConfidenceFields = const <String>{};
         _ocrStatus = null;
         _ocrRawText = null;
       });
@@ -176,6 +181,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
       setState(() {
         _scanning = false;
+        _scanResult = result;
+        _lowConfidenceFields = Set<String>.from(result.lowConfidenceFields);
         _ocrRawText = result.rawText.trim();
         if (result.title != null && result.title!.isNotEmpty) {
           _titleController.text = result.title!;
@@ -187,10 +194,12 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
           _categoryController.text = result.category!;
         }
         if (_noteController.text.trim().isEmpty) {
-          _noteController.text = 'Hasil scan bon OCR';
+          _noteController.text = result.items.isNotEmpty
+              ? 'Hasil scan bon OCR (${result.items.length} item)'
+              : 'Hasil scan bon OCR';
         }
         _ocrStatus = result.hasAnyField
-            ? 'Data bon terisi otomatis. Silakan periksa & validasi sebelum menyimpan.'
+            ? 'Data bon terisi otomatis (${result.confidence.toStringAsFixed(0)}%). Periksa & validasi sebelum menyimpan.'
             : 'Teks bon terbaca, silakan lengkapi field secara manual.';
       });
     } catch (e) {
@@ -328,26 +337,48 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                 const SizedBox(height: 14),
                 _buildOcrSection(accent),
                 const SizedBox(height: 16),
-                const _Label('Title'),
+                _FieldHeader(
+                  label: 'Title',
+                  lowConfidence: _lowConfidenceFields.contains('title'),
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _titleController,
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.next,
-                  decoration: _input(hint: 'Contoh: Gaji / Makan siang'),
+                  onChanged: (_) {
+                    if (_lowConfidenceFields.contains('title')) {
+                      setState(() => _lowConfidenceFields.remove('title'));
+                    }
+                  },
+                  decoration: _input(
+                    hint: 'Contoh: Gaji / Makan siang',
+                    warn: _lowConfidenceFields.contains('title'),
+                  ),
                   validator: (v) => (v ?? '').trim().isEmpty
                       ? 'Judul transaksi wajib diisi'
                       : null,
                 ),
                 const SizedBox(height: 14),
-                const _Label('Amount (Rp)'),
+                _FieldHeader(
+                  label: 'Amount (Rp)',
+                  lowConfidence: _lowConfidenceFields.contains('amount'),
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _amountController,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   textInputAction: TextInputAction.next,
-                  decoration: _input(hint: '0'),
+                  onChanged: (_) {
+                    if (_lowConfidenceFields.contains('amount')) {
+                      setState(() => _lowConfidenceFields.remove('amount'));
+                    }
+                  },
+                  decoration: _input(
+                    hint: '0',
+                    warn: _lowConfidenceFields.contains('amount'),
+                  ),
                   validator: (v) {
                     final value = int.tryParse(v ?? '');
                     if (value == null || value <= 0) {
@@ -404,8 +435,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                           decoration: BoxDecoration(
                             color: AppColors.scaffoldBg(context),
                             borderRadius: BorderRadius.circular(8),
-                            border:
-                                Border.all(color: AppColors.cardBorder(context)),
+                            border: Border.all(
+                                color: AppColors.cardBorder(context)),
                           ),
                           child: const Text(
                             'Gunakan Live',
@@ -515,11 +546,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
               ),
-              if (_ocrRawText != null && _ocrRawText!.isNotEmpty)
+              if (_scanResult != null)
                 GestureDetector(
                   onTap: () => setState(() => _showRawText = !_showRawText),
                   child: Text(
-                    _showRawText ? 'Sembunyikan' : 'Lihat Teks',
+                    _showRawText ? 'Tutup Detail' : 'Lihat Detail OCR',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -534,13 +565,13 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _scanning
-                      ? null
-                      : () => _scanFromSource(useCamera: true),
+                  onPressed:
+                      _scanning ? null : () => _scanFromSource(useCamera: true),
                   icon: const Icon(Icons.photo_camera_outlined, size: 16),
                   label: const Text(
                     'Ambil Foto',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style:
+                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.onSurface(context),
@@ -561,7 +592,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   icon: const Icon(Icons.photo_library_outlined, size: 16),
                   label: const Text(
                     'Pilih Foto',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style:
+                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.onSurface(context),
@@ -582,7 +614,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                 SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+                  child:
+                      CircularProgressIndicator(strokeWidth: 2, color: accent),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -622,13 +655,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
               ],
             ),
           ],
-          if (_showRawText &&
-              _ocrRawText != null &&
-              _ocrRawText!.isNotEmpty) ...[
+          if (_showRawText && _scanResult != null) ...[
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
-              constraints: const BoxConstraints(maxHeight: 90),
+              constraints: const BoxConstraints(maxHeight: 140),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: AppColors.surface(context),
@@ -637,7 +668,9 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
               ),
               child: SingleChildScrollView(
                 child: Text(
-                  _ocrRawText!,
+                  '${_scanResult!.usedConfig}\n'
+                  'JSON:\n${const JsonEncoder.withIndent('  ').convert(_scanResult!.toJson())}\n\n'
+                  'Teks OCR:\n${_ocrRawText ?? ''}',
                   style: TextStyle(
                     fontSize: 10.5,
                     color: AppColors.subtext(context),
@@ -651,7 +684,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
     );
   }
 
-  InputDecoration _input({String? hint}) {
+  InputDecoration _input({String? hint, bool warn = false}) {
+    final borderColor = warn ? const Color(0xFFF59E0B) : AppColors.border;
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
@@ -660,11 +694,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: borderColor, width: warn ? 1.3 : 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -678,6 +712,41 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.danger, width: 1.4),
       ),
+    );
+  }
+}
+
+class _FieldHeader extends StatelessWidget {
+  const _FieldHeader({
+    required this.label,
+    required this.lowConfidence,
+  });
+
+  final String label;
+  final bool lowConfidence;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _Label(label)),
+        if (lowConfidence)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(
+              'Perlu dicek',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFB45309),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

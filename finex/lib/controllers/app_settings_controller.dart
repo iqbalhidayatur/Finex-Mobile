@@ -27,6 +27,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _keyEmail = 'finex_user_email_v1';
   static const _keyPassword = 'finex_user_password_v1';
   static const _keyDarkMode = 'finex_dark_mode_v1';
+  static const _keyExportPath = 'finex_export_path_v1';
   static const _keyAccounts = 'finex_saved_accounts_v1';
 
   SharedPreferences? _prefs;
@@ -36,6 +37,7 @@ class AppSettingsController extends ChangeNotifier {
   String _email = 'serenity@gmail.com';
   String _password = 'password123';
   bool _isDarkMode = false;
+  String? _exportPath;
   List<SavedAccount> _accounts = const [
     SavedAccount(name: 'Serenity Dev.', email: 'serenity@gmail.com'),
   ];
@@ -43,6 +45,7 @@ class AppSettingsController extends ChangeNotifier {
   String get name => _name;
   String get email => _email;
   bool get isDarkMode => _isDarkMode;
+  String? get exportPath => _exportPath;
   ThemeMode get themeMode => _isDarkMode ? ThemeMode.dark : ThemeMode.light;
   List<SavedAccount> get accounts => _accounts;
 
@@ -59,6 +62,10 @@ class AppSettingsController extends ChangeNotifier {
     _email = prefs.getString(_keyEmail) ?? _email;
     _password = prefs.getString(_keyPassword) ?? _password;
     _isDarkMode = prefs.getBool(_keyDarkMode) ?? false;
+    final savedExportPath = prefs.getString(_keyExportPath);
+    _exportPath = (savedExportPath != null && savedExportPath.trim().isNotEmpty)
+        ? savedExportPath.trim()
+        : null;
 
     final rawAccounts = prefs.getString(_keyAccounts);
     if (rawAccounts != null && rawAccounts.isNotEmpty) {
@@ -130,6 +137,18 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await _instance;
     await prefs.setBool(_keyDarkMode, _isDarkMode);
+  }
+
+  Future<void> setExportPath(String? path) async {
+    final trimmed = path?.trim();
+    _exportPath = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    notifyListeners();
+    final prefs = await _instance;
+    if (_exportPath == null) {
+      await prefs.remove(_keyExportPath);
+    } else {
+      await prefs.setString(_keyExportPath, _exportPath!);
+    }
   }
 
   Future<void> switchAccount({

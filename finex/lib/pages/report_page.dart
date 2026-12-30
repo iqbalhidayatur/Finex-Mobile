@@ -156,9 +156,9 @@ class _ReportPageState extends State<ReportPage> {
       return;
     }
     try {
-      await exportTransactionsToExcel(rows);
+      final savedPath = await exportTransactionsToExcel(rows);
       if (!mounted) return;
-      _toast('Berhasil export ${rows.length} transaksi ke Excel.');
+      _toast('Berhasil export ${rows.length} transaksi ke: $savedPath');
     } catch (e) {
       if (!mounted) return;
       _toast('Gagal export Excel: $e');

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'receipt_image_models.dart';
 
@@ -7,7 +8,10 @@ import 'receipt_image_models.dart';
 external JSPromise<JSString?> _finexPickImage(JSBoolean useCamera);
 
 @JS('finexRecognizeReceipt')
-external JSPromise<JSString> _finexRecognizeReceipt(JSString imageDataUrl);
+external JSPromise<JSString> _finexRecognizeReceipt(
+  JSString imageDataUrl,
+  JSNumber psm,
+);
 
 Future<PickedReceiptImage?> pickReceiptImageImpl({
   required bool useCamera,
@@ -22,9 +26,17 @@ Future<PickedReceiptImage?> pickReceiptImageImpl({
   return PickedReceiptImage(bytes: bytes, dataUrl: dataUrl);
 }
 
-Future<String> recognizeReceiptTextImpl(PickedReceiptImage image) async {
-  final dataUrl = image.dataUrl ??
-      'data:image/png;base64,${base64Encode(image.bytes)}';
-  final result = await _finexRecognizeReceipt(dataUrl.toJS).toDart;
-  return result.toDart;
+Future<OcrEngineCandidate> recognizeReceiptBytesImpl(
+  Uint8List bytes, {
+  int psm = 6,
+  String configLabel = 'ind+eng | OEM 1 | PSM 6',
+}) async {
+  final dataUrl = 'data:image/png;base64,${base64Encode(bytes)}';
+  final rawJson = await _finexRecognizeReceipt(dataUrl.toJS, psm.toJS).toDart;
+  final decoded = jsonDecode(rawJson.toDart) as Map<String, dynamic>;
+  return OcrEngineCandidate(
+    text: (decoded['text'] ?? '') as String,
+    confidence: (decoded['confidence'] as num?)?.toDouble() ?? 0.0,
+    configLabel: configLabel,
+  );
 }

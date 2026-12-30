@@ -4,10 +4,11 @@ import 'package:excel/excel.dart';
 import 'package:file_saver/file_saver.dart';
 
 import '../models/models.dart';
+import 'export_file_helper.dart';
 
-/// Membuat file .xlsx dari daftar transaksi lalu menyimpannya secara lokal
-/// (download di web, tersimpan di perangkat di mobile/desktop).
-Future<void> exportTransactionsToExcel(List<Transaction> transactions) async {
+/// Membuat file .xlsx dari daftar transaksi lalu menyimpannya ke folder Download
+/// atau custom path dari Settings. Mengembalikan path file tersimpan.
+Future<String> exportTransactionsToExcel(List<Transaction> transactions) async {
   final excel = Excel.createExcel();
   final defaultSheet = excel.getDefaultSheet() ?? 'Sheet1';
   if (defaultSheet != 'Transactions') {
@@ -62,10 +63,10 @@ Future<void> exportTransactionsToExcel(List<Transaction> transactions) async {
   }
 
   final stamp = DateTime.now().toIso8601String().substring(0, 10);
-  await FileSaver.instance.saveFile(
-    name: 'finex_transactions_$stamp',
+  return saveExportedFile(
+    fileName: 'finex_transactions_$stamp',
+    extension: 'xlsx',
     bytes: Uint8List.fromList(bytes),
-    fileExtension: 'xlsx',
     mimeType: MimeType.microsoftExcel,
   );
 }

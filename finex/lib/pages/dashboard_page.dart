@@ -401,7 +401,7 @@ class _SavingGoalsCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Tersimpan ${formatRupiah(saved)} (${(progress * 100).toStringAsFixed(0)}%)',
+            'Tersimpan ${formatRupiah(saved)} (${goal?.progressLabel ?? '0%'})',
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,

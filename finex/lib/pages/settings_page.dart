@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +8,7 @@ import '../controllers/auth_controller.dart';
 import '../controllers/dashboard_controller.dart';
 import '../core/app_colors.dart';
 import '../core/app_router.dart';
+import '../data/export_file_helper.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, AppSettingsController? controller})
@@ -177,6 +180,30 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _openExportPathDialog() async {
+    final defaultPath = await getDefaultExportDirectoryPath();
+    if (!mounted) return;
+
+    final result = await showDialog<String?>(
+      context: context,
+      builder: (_) => _ExportPathDialog(
+        initialPath: _controller.exportPath ?? '',
+        defaultPath: defaultPath,
+      ),
+    );
+
+    if (result != null && mounted) {
+      await _controller.setExportPath(result);
+      if (mounted) {
+        _toast(
+          _controller.exportPath == null
+              ? 'Lokasi export dikembalikan ke default Download.'
+              : 'Lokasi export disimpan.',
+        );
+      }
+    }
+  }
+
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -341,6 +368,25 @@ class _SettingsPageState extends State<SettingsPage> {
                     activeThumbColor: AppColors.primary,
                     value: _controller.isDarkMode,
                     onChanged: _controller.setDarkMode,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _SectionCard(
+                title: 'Penyimpanan Export',
+                cardColor: cardColor,
+                borderColor: borderColor,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.folder_outlined),
+                    title: const Text('Lokasi Export (Report & Analytics)'),
+                    subtitle: Text(
+                      _controller.exportPath ?? 'Default (Folder Download)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _openExportPathDialog,
                   ),
                 ],
               ),
@@ -717,17 +763,169 @@ class _ChangeAccountDialogState extends State<_ChangeAccountDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
+          FilledButton(
+            onPressed: () {
+              if (_formKey.currentState?.validate() ?? false) {
+                Navigator.of(context).pop((
+                  email: _emailController.text,
+                  password: _passwordController.text,
+                ));
+              }
+            },
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Masuk'),
+          ),
+        ],
+      );
+  }
+}
+
+class _ExportPathDialog extends StatefulWidget {
+  const _ExportPathDialog({
+    required this.initialPath,
+    required this.defaultPath,
+  });
+
+  final String initialPath;
+  final String defaultPath;
+
+  @override
+  State<_ExportPathDialog> createState() => _ExportPathDialogState();
+}
+
+class _ExportPathDialogState extends State<_ExportPathDialog> {
+  late final TextEditingController _pathController;
+  bool _picking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pathController = TextEditingController(text: widget.initialPath);
+  }
+
+  @override
+  void dispose() {
+    _pathController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFolderFromDevice() async {
+    if (_picking) return;
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Di browser Web, file export otomatis tersimpan ke folder Download browser.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _picking = true);
+    try {
+      final current = _pathController.text.trim();
+      final uri = await FilePicker.pickDirectory(
+        initialDirectory: current.isNotEmpty ? current : widget.defaultPath,
+      );
+      if (uri != null && mounted) {
+        final resolved = _uriToFolderPath(uri);
+        if (resolved.isNotEmpty) {
+          setState(() => _pathController.text = resolved);
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka file manager: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _picking = false);
+      }
+    }
+  }
+
+  String _uriToFolderPath(Uri uri) {
+    if (uri.isScheme('file')) {
+      return uri.toFilePath();
+    }
+    // Konversi Android SAF tree URI (primary:...) ke path lokal jika memungkinkan.
+    final decoded = Uri.decodeFull(uri.toString());
+    const primaryMarker = 'primary:';
+    final idx = decoded.lastIndexOf(primaryMarker);
+    if (idx >= 0) {
+      final relative = decoded.substring(idx + primaryMarker.length);
+      return relative.isEmpty
+          ? '/storage/emulated/0'
+          : '/storage/emulated/0/$relative';
+    }
+    return uri.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text(
+        'Lokasi Export',
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Default: ${widget.defaultPath}',
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textGrey),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _picking ? null : _pickFolderFromDevice,
+            icon: _picking
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.folder_open_rounded, size: 18),
+            label: Text(
+              _picking ? 'Membuka File Manager...' : 'Pilih dari File Manager',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _pathController,
+            decoration: const InputDecoration(
+              labelText: 'Path Folder Terpilih',
+              hintText: 'Kosongkan untuk pakai folder Download',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(''),
+          child: const Text('Reset Default'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
         FilledButton(
-          onPressed: () {
-            if (_formKey.currentState?.validate() ?? false) {
-              Navigator.of(context).pop((
-                email: _emailController.text,
-                password: _passwordController.text,
-              ));
-            }
-          },
+          onPressed: () => Navigator.of(context).pop(_pathController.text),
           style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-          child: const Text('Masuk'),
+          child: const Text('Simpan'),
         ),
       ],
     );

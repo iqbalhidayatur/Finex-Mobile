@@ -125,23 +125,21 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     try {
       // Pastikan frame selesai dirender sebelum capture RepaintBoundary.
       await WidgetsBinding.instance.endOfFrame;
-      if (format == _ExportFormat.png) {
-        await exportAnalyticsPng(
-          boundaryKey: boundaryKey,
-          fileNamePrefix: fileNamePrefix,
-        );
-      } else {
-        await exportAnalyticsPdf(
-          boundaryKey: boundaryKey,
-          title: title,
-          subtitle: 'Periode $_months bulan terakhir',
-          fileNamePrefix: fileNamePrefix,
-        );
-      }
+      final savedPath = format == _ExportFormat.png
+          ? await exportAnalyticsPng(
+              boundaryKey: boundaryKey,
+              fileNamePrefix: fileNamePrefix,
+            )
+          : await exportAnalyticsPdf(
+              boundaryKey: boundaryKey,
+              title: title,
+              subtitle: 'Periode $_months bulan terakhir',
+              fileNamePrefix: fileNamePrefix,
+            );
       if (!mounted) return;
       final ext = format == _ExportFormat.png ? 'PNG' : 'PDF';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Berhasil export $title ke $ext.')),
+        SnackBar(content: Text('Berhasil export $title ($ext) ke: $savedPath')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -1621,7 +1619,7 @@ class _GoalItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pct = (goal.progress * 100).toStringAsFixed(0);
+    final pct = goal.progressLabel;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -1645,7 +1643,7 @@ class _GoalItem extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '$pct%',
+                  pct,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,

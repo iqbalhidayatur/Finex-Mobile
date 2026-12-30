@@ -16,6 +16,16 @@ class SavingGoal {
   double get progress =>
       targetAmount <= 0 ? 0.0 : (savedAmount / targetAmount).clamp(0.0, 1.0);
 
+  String get progressLabel {
+    final pct = progress * 100;
+    if (pct <= 0) return '0%';
+    if (pct >= 100) return '100%';
+    if (pct < 10 && pct != pct.roundToDouble()) {
+      return '${pct.toStringAsFixed(1)}%';
+    }
+    return '${pct.toStringAsFixed(0)}%';
+  }
+
   int get remaining =>
       targetAmount - savedAmount > 0 ? targetAmount - savedAmount : 0;
 

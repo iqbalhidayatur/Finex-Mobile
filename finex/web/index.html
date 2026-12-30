@@ -92,12 +92,31 @@
       });
     };
 
-    window.finexRecognizeReceipt = async function (imageDataUrl) {
+    let finexTesseractWorker = null;
+    async function getFinexTesseractWorker() {
       if (!window.Tesseract) {
         throw new Error('Library OCR (Tesseract.js) belum termuat. Periksa koneksi internet.');
       }
-      const { data } = await window.Tesseract.recognize(imageDataUrl, 'eng+ind');
-      return data && data.text ? data.text : '';
+      if (!finexTesseractWorker) {
+        // OEM 1 = LSTM only, bahasa ind+eng.
+        finexTesseractWorker = await window.Tesseract.createWorker('ind+eng', 1);
+      }
+      return finexTesseractWorker;
+    }
+
+    window.finexRecognizeReceipt = async function (imageDataUrl, psm) {
+      const worker = await getFinexTesseractWorker();
+      const pageSegMode = String(psm || 6);
+      await worker.setParameters({
+        tessedit_pageseg_mode: pageSegMode,
+        preserve_interword_spaces: '1',
+        user_defined_dpi: '300',
+      });
+      const { data } = await worker.recognize(imageDataUrl);
+      return JSON.stringify({
+        text: data && data.text ? data.text : '',
+        confidence: data && typeof data.confidence === 'number' ? data.confidence : 0,
+      });
     };
   </script>
   <script src="flutter_bootstrap.js" async></script>

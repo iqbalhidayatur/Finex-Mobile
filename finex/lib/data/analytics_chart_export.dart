@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'export_file_helper.dart';
+
 /// Menangkap widget di dalam [RepaintBoundary] menjadi bytes PNG.
 Future<Uint8List> captureBoundaryToPng(
   GlobalKey boundaryKey, {
@@ -33,21 +35,21 @@ Future<Uint8List> captureBoundaryToPng(
 String _dateStamp() => DateTime.now().toIso8601String().substring(0, 10);
 
 /// Export chart/grafik dari [boundaryKey] ke file PNG.
-Future<void> exportAnalyticsPng({
+Future<String> exportAnalyticsPng({
   required GlobalKey boundaryKey,
   required String fileNamePrefix,
 }) async {
   final pngBytes = await captureBoundaryToPng(boundaryKey);
-  await FileSaver.instance.saveFile(
-    name: '${fileNamePrefix}_${_dateStamp()}',
+  return saveExportedFile(
+    fileName: '${fileNamePrefix}_${_dateStamp()}',
+    extension: 'png',
     bytes: pngBytes,
-    fileExtension: 'png',
     mimeType: MimeType.png,
   );
 }
 
 /// Export chart/grafik dari [boundaryKey] ke file PDF (halaman A4).
-Future<void> exportAnalyticsPdf({
+Future<String> exportAnalyticsPdf({
   required GlobalKey boundaryKey,
   required String title,
   required String subtitle,
@@ -113,10 +115,10 @@ Future<void> exportAnalyticsPdf({
   );
 
   final pdfBytes = await doc.save();
-  await FileSaver.instance.saveFile(
-    name: '${fileNamePrefix}_$stamp',
+  return saveExportedFile(
+    fileName: '${fileNamePrefix}_$stamp',
+    extension: 'pdf',
     bytes: pdfBytes,
-    fileExtension: 'pdf',
     mimeType: MimeType.pdf,
   );
 }

@@ -18,7 +18,7 @@ class SavingGoalLocalStorage {
   static const defaultGoal = SavingGoal(
     id: 'goal-main',
     title: 'Saving Goals',
-    targetAmount: 5000000000,
+    targetAmount: 10000000,
     savedAmount: 0,
   );
 
